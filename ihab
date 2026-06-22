@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PharmD Course Map - خريطة برنامج دكتور الصيدلة</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap');
+
+  :root {
+    --primary: #1e40af;
+    --primary-light: #3b82f6;
+    --secondary: #059669;
+    --accent: #7c3aed;
+    --danger: #dc2626;
+    --warning: #f59e0b;
+    --bg: #f0f4f8;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --radius: 14px;
+    --shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+    color: white;
+    padding: 40px 24px;
+    border-radius: 0 0 var(--radius) var(--radius);
+    margin-bottom: 32px;
+    box-shadow: var(--shadow-lg);
+    text-align: center;
+  }
+
+  header h1 { font-size: 2.5rem; font-weight: 800; margin-bottom: 8px; }
+  header p { font-size: 1.1rem; opacity: 0.95; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    text-align: center;
+    transition: transform 0.2s;
+  }
+
+  .stat-card:hover { transform: translateY(-4px); }
+  .stat-card .icon { font-size: 2rem; margin-bottom: 8px; }
+  .stat-card .num {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .stat-card .label { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    align-items: center;
+  }
+
+  .controls input, .controls select, .controls button {
+    font-family: inherit;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.95rem;
+    outline: none;
+    background: var(--surface);
+    transition: all 0.2s;
+  }
+
+  .controls input:focus, .controls select:focus {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+  }
+
+  .controls button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    cursor: pointer;
+    font-weight: 700;
+    padding: 12px 24px;
+  }
+
+  .controls button:hover { background: var(--primary-light); transform: translateY(-1px); }
+  .controls button.secondary {
+    background: white;
+    color: var(--primary);
+    border: 2px solid var(--primary);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    padding: 12px 24px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .tab.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    box-shadow: var(--shadow);
+  }
+
+  .tab:hover:not(.active) { border-color: var(--primary-light); color: var(--primary); }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    padding: 24px;
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+
+  .card h2 {
+    font-size: 1.4rem;
+    color: var(--primary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  th, td {
+    padding: 12px;
+    border: 1px solid var(--border);
+    text-align: right;
+  }
+
+  th {
+    background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+    font-weight: 700;
+    color: #334155;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    white-space: nowrap;
+  }
+
+  tr:nth-child(even) { background: #f8fafc; }
+  tr:hover { background: #eff6ff; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border: 1px solid;
+  }
+
+  .badge-fall { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+  .badge-spring { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .badge-summer { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  .badge-open { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+  .badge-close { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .badge-prereq-yes { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .badge-prereq-no { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
+
+  .course-card {
+    background: linear-gradient(135deg, #f8fafc, #ffffff);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+
+  .course-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--primary-light);
+  }
+
+  .course-card h3 { font-size: 1rem; color: var(--primary); margin-bottom: 8px; }
+  .course-card .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .course-card .meta span { font-size: 0.75rem; padding: 2px 8px; border-radius: 6px; background: #e2e8f0; color: #475569; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 20px; }
+
+  .student-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: all 0.2s;
+  }
+
+  .student-card:hover { transform: translateX(-4px); box-shadow: var(--shadow-lg); border-color: var(--primary-light); }
+  .student-avatar { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--accent)); display: flex; align-items: center; justify-content: center; color: white; font-size: 1.4rem; font-weight: 700; flex-shrink: 0; }
+  .student-info h3 { font-size: 1rem; color: var(--text); }
+  .student-info p { font-size: 0.85rem; color: var(--muted); }
+
+  .timeline {
+    display: grid;
+    grid-template-columns: 80px repeat(5, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-top: 16px;
+  }
+
+  .timeline > div {
+    background: var(--surface);
+    padding: 12px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+
+  .timeline .head { background: #f1f5f9; font-weight: 700; color: #334155; }
+  .timeline .course-cell { background: #dbeafe; border-radius: 6px; padding: 6px; margin: 2px 0; font-size: 0.75rem; font-weight: 700; color: var(--primary); border: 1px solid #93c5fd; }
+
+  .progress-bar {
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .progress-bar .fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    border-radius: 999px;
+    transition: width 0.5s ease;
+  }
+
+  @media (max-width: 768px) {
+    header h1 { font-size: 1.8rem; }
+    .controls { flex-direction: column; align-items: stretch; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .timeline { grid-template-columns: 60px repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎓 PharmD Course Map</h1>
+  <p>خريطة برنامج دكتور الصيدلة — خريطة المواد والطلاب والأقسام</p>
+</header>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-grid" id="statsBox">
+    <div class="stat-card">
+      <div class="icon">👨‍🎓</div>
+      <div class="num" id="studentCount">18</div>
+      <div class="label">الطلاب</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon">📚</div>
+      <div class="num" id="courseCount">96</div>
+      <div class="label">إجمالي المواد</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon">⏱️</div>
+      <div class="num" id="hoursCount">178</div>
+      <div class="label">الساعات المعتمدة</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon">🏛️</div>
+      <div class="num" id="deptCount">6</div>
+      <div class="label">الأقسام العلمية</div>
+    </div>
+    <div class="stat-card">
+      <div class="icon">📊</div>
+      <div class="num" id="levelCount">5</div>
+      <div class="label">المستويات الدراسية</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('students')">👨‍🎓 الطلاب</div>
+    <div class="tab" onclick="switchTab('courses')">📚 المواد</div>
+    <div class="tab" onclick="switchTab('departments')">🏛️ الأقسام</div>
+    <div class="tab" onclick="switchTab('levels')">📊 المستويات</div>
+    <div class="tab" onclick="switchTab('prerequisites')">🔗 المتطلبات</div>
+  </div>
+
+  <!-- Students Section -->
+  <div id="students" class="section active">
+    <div class="card">
+      <div class="controls">
+        <input type="text" id="studentSearch" placeholder="🔍 ابحث بالاسم أو الرقم..." oninput="renderStudents()">
+        <select id="studentLevelFilter" onchange="renderStudents()">
+          <option value="">كل المستويات</option>
+          <option value="1">المستوى الأول</option>
+          <option value="2">المستوى الثاني</option>
+          <option value="3">المستوى الثالث</option>
+          <option value="4">المستوى الرابع</option>
+          <option value="5">المستوى الخامس</option>
+        </select>
+      </div>
+      <div class="grid-2" id="studentsGrid"></div>
+    </div>
+  </div>
+
+  <!-- Courses Section -->
+  <div id="courses" class="section">
+    <div class="card">
+      <div class="controls">
+        <input type="text" id="courseSearch" placeholder="🔍 ابحث باسم المادة أو الكود..." oninput="renderCourses()">
+        <select id="courseDeptFilter" onchange="renderCourses()">
+          <option value="">كل الأقسام</option>
+          <option value="Pharmacy Practice">Pharmacy Practice</option>
+          <option value="Microbiology">Microbiology</option>
+          <option value="Pharmacology and Biochemistry">Pharmacology and Biochemistry</option>
+          <option value="Pharmaceutical Chemistry">Pharmaceutical Chemistry</option>
+          <option value="Pharmaceutical Technology">Pharmaceutical Technology</option>
+          <option value="Pharmacognosy">Pharmacognosy</option>
+        </select>
+        <select id="courseSemFilter" onchange="renderCourses()">
+          <option value="">كل الفصول</option>
+          <option value="Fall">Fall</option>
+          <option value="Spring">Spring</option>
+          <option value="Summer">Summer</option>
+        </select>
+        <select id="courseLevelFilter" onchange="renderCourses()">
+          <option value="">كل المستويات</option>
+          <option value="1">Level 1</option>
+          <option value="2">Level 2</option>
+          <option value="3">Level 3</option>
+          <option value="4">Level 4</option>
+          <option value="5">Level 5</option>
+        </select>
+      </div>
+      <div class="grid-3" id="coursesGrid"></div>
+    </div>
+  </div>
+
+  <!-- Departments Section -->
+  <div id="departments" class="section">
+    <div class="card">
+      <h2>🏛️ الأقسام العلمية</h2>
+      <div id="deptTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
+        <button class="tab active" onclick="renderDept('Pharmacy Practice')">Pharmacy Practice</button>
+        <button class="tab" onclick="renderDept('Microbiology')">Microbiology</button>
+        <button class="tab" onclick="renderDept('Pharmacology and Biochemistry')">Pharmacology and Biochemistry</button>
+        <button class="tab" onclick="renderDept('Pharmaceutical Chemistry')">Pharmaceutical Chemistry</button>
+        <button class="tab" onclick="renderDept('Pharmaceutical Technology')">Pharmaceutical Technology</button>
+        <button class="tab" onclick="renderDept('Pharmacognosy')">Pharmacognosy</button>
+      </div>
+      <div id="deptContent"></div>
+    </div>
+  </div>
+
+  <!-- Levels Section -->
+  <div id="levels" class="section">
+    <div id="levelsContent"></div>
+  </div>
+
+  <!-- Prerequisites Section -->
+  <div id="prerequisites" class="section">
+    <div class="card">
+      <h2>🔗 المواد ومتطلباتها</h2>
+      <div id="prereqContent"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Data
+const students = [
+  {name: "احمد السيد عبد المجيد محمد القماش", id: "4201161", level: "1", cgpa: "3.3", year: "2028/2029"},
+  {name: "زياد صابر السيد سيد أحمد سالم", id: "4231290", level: "1", cgpa: "", year: ""},
+  {name: "أحمد محمود سامي رمضان الغرباوي", id: "4231244", level: "1", cgpa: "", year: ""},
+  {name: "ريم إحسان عبدالرازق عبدالرازق البسيوني", id: "4231307", level: "1", cgpa: "", year: ""},
+  {name: "السيد محمود عبدالعزيز السعيد العيسوي", id: "4231301", level: "1", cgpa: "", year: ""},
+  {name: "إيمان خالد محي عبدالعزيز الحصري", id: "4231152", level: "1", cgpa: "", year: ""},
+  {name: "آيه عبدالعال عيد عبدالعال إبراهيم", id: "4231254", level: "1", cgpa: "", year: ""},
+  {name: "حنان ايمن محمود عبدالقادر ابراهيم", id: "4231113", level: "1", cgpa: "", year: ""},
+  {name: "بهاءالدين أسامة رءوف محمد مدكو", id: "4231324", level: "1", cgpa: "", year: ""},
+  {name: "جودي محمد سعد محمد إبراهيم", id: "4231215", level: "1", cgpa: "", year: ""},
+  {name: "مريم اشرف عبدالكريم مراد محمد", id: "4231112", level: "1", cgpa: "", year: ""},
+  {name: "محمد علاء السيد محمد السيد جلاله", id: "4231128", level: "1", cgpa: "", year: ""},
+  {name: "فاطمة عبدالحميد محمد عبدالحميد موسى", id: "4231314", level: "1", cgpa: "", year: ""},
+  {name: "عمرو عبدالمعطي أحمد عبدالهادي الصياد", id: "4231305", level: "1", cgpa: "", year: ""},
+  {name: "عزه حامد سعد السعيد رخيه", id: "4231049", level: "1", cgpa: "", year: ""},
+  {name: "طه أمجد عبدالعزيز إبراهيم الصعيدي", id: "4231007", level: "1", cgpa: "", year: ""},
+  {name: "منى علاء السيد محمد السيد جلاله", id: "4231124", level: "1", cgpa: "", year: ""},
+  {name: "محمود حسام محمود عبدالسلام الجباس", id: "4231103", level: "1", cgpa: "", year: ""}
+];
+
+const courses = [
+  // Pharmacy Practice
+  {dept: "Pharmacy Practice", name: "Pharmacy Orientation", code: "PP-116", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmacy Practice", name: "Drug Marketing & Pharmacoeconomics", code: "PP-426", hrs: 2, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacy Practice", name: "Pharmacy Management", code: "PP-527", hrs: 1, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacy Practice", name: "Management of Neurological, Psychiatric and Respiratory Diseases", code: "PP-008", hrs: 2, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacy Practice", name: "General Microbiology & Immunology", code: "PM-214", hrs: 3, level: 2, sem: "Fall", prereq: "Yes", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmacy Practice", name: "Pharmaceutical Biotechnology", code: "PM-513", hrs: 3, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacy Practice", name: "Public Health and Preventive Medicine", code: "MD-416", hrs: 2, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacy Practice", name: "Parasitology", code: "MD-325", hrs: 2, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacy Practice", name: "Medical & Pharmaceutical Terminology", code: "PL-115", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmacy Practice", name: "Biostatistics", code: "PL-316", hrs: 2, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacy Practice", name: "Cell Biology", code: "MD-114", hrs: 3, level: 1, sem: "Fall", prereq: "Yes", opposite: "No", summer: "No", pct: 83},
+  {dept: "Pharmacy Practice", name: "Clinical Nutrition", code: "PB-006", hrs: 2, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacy Practice", name: "Drug Interactions", code: "PL-524", hrs: 2, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacy Practice", name: "Communication & Presentation Skills", code: "NP-227", hrs: 1, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+
+  // Microbiology
+  {dept: "Microbiology", name: "General Microbiology & Immunology", code: "PM-214", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Microbiology", name: "Medical Microbiology", code: "PM-314", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Microbiology", name: "Pharmaceutical Biotechnology", code: "PM-513", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Microbiology", name: "Pathology", code: "MD-324", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Microbiology", name: "Pharmaceutical Microbiology", code: "PM-224", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Microbiology", name: "Parasitology", code: "MD-325", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Microbiology", name: "Cell Biology", code: "MD-114", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 83},
+  {dept: "Microbiology", name: "Physiology", code: "MD-215", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Microbiology", name: "Clinical Nutrition", code: "PB-006", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Microbiology", name: "First Aid & Basic Life Support", code: "MD-517", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Microbiology", name: "Biostatistics", code: "PL-316", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Microbiology", name: "Public Health and Preventive Medicine", code: "MD-416", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Microbiology", name: "Anatomy", code: "MD-126", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Microbiology", name: "Behavioral Science", code: "MD-127", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Microbiology", name: "Histology", code: "MD-125", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+
+  // Pharmacology and Biochemistry
+  {dept: "Pharmacology and Biochemistry", name: "Medical & Pharmaceutical Terminology", code: "PL-115", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmacology and Biochemistry", name: "Biostatistics", code: "PL-316", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacology (2)", code: "PL-414", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacology and Biochemistry", name: "Cell Biology", code: "MD-114", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 83},
+  {dept: "Pharmacology and Biochemistry", name: "Clinical Nutrition", code: "PB-006", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacology and Biochemistry", name: "Physiology", code: "MD-215", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Pharmacology and Biochemistry", name: "Anatomy", code: "MD-126", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Behavioral Science", code: "MD-127", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Information Technology", code: "NP-128", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacology (1)", code: "PL-322", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Pathophysiology", code: "MD-323", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Communication & Presentation Skills", code: "NP-227", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Histology", code: "MD-125", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Toxicology & Forensic Chemistry", code: "PL-421", hrs: 4, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Biochemistry (1)", code: "PB-223", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Biochemistry (2)", code: "PB-312", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 33},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacology (3)", code: "PL-425", hrs: 4, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Drug Interactions", code: "PL-524", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacy Management", code: "PP-527", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacy Practice (1)", code: "PP-424", hrs: 4, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Clinical Research & Pharmacovigilance", code: "PP-427", hrs: 4, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Clinical Pharmacokinetics", code: "PP-522", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacotherapy (3)", code: "PP-523", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Drug Marketing & Pharmacoeconomics", code: "PP-426", hrs: 4, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Management of Neurological...", code: "PP-008", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacotherapy (2)", code: "PP-511", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacy Practice (2)", code: "PP-512", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacology and Biochemistry", name: "Drug Information", code: "PP-516", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacotherapy (1)", code: "PP-422", hrs: 4, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmacology and Biochemistry", name: "Pharmacy Orientation", code: "PP-116", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+
+  // Pharmaceutical Chemistry
+  {dept: "Pharmaceutical Chemistry", name: "Pharmaceutical Analytical Chemistry (1)", code: "PC-111", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 83},
+  {dept: "Pharmaceutical Chemistry", name: "Pharmaceutical Analytical Chemistry (3)", code: "PC-211", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Pharmaceutical Chemistry", name: "Pharmaceutical Organic Chemistry (1)", code: "PC-112", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 83},
+  {dept: "Pharmaceutical Chemistry", name: "Pharmaceutical Organic Chemistry (3)", code: "PC-216", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmaceutical Chemistry", name: "Chemical Basis of Drug Action", code: "PC-315", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Pharmaceutical Chemistry", name: "Medicinal Chemistry (2)", code: "PC-415", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Pharmaceutical Chemistry", name: "Drug Design and Development", code: "PC-515", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmaceutical Chemistry", name: "English Language*", code: "UM-117", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmaceutical Chemistry", name: "Human Rights and Fighting Corruption", code: "UM-118", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmaceutical Chemistry", name: "Pharmaceutical Analytical Chemistry (2)", code: "PC-121", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 50},
+  {dept: "Pharmaceutical Chemistry", name: "Instrumental Analysis", code: "PC-225", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Chemistry", name: "Drug Quality Control", code: "PC-521", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Chemistry", name: "Pharmaceutical Organic Chemistry (2)", code: "PC-122", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 50},
+  {dept: "Pharmaceutical Chemistry", name: "Medicinal Chemistry (1)", code: "PC-321", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Chemistry", name: "Medicinal Chemistry (3)", code: "PC-423", hrs: 4, level: 4, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Chemistry", name: "Information Technology", code: "NP-128", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 33},
+
+  // Pharmaceutical Technology
+  {dept: "Pharmaceutical Technology", name: "Dosage Forms (1)", code: "PT-213", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmaceutical Technology", name: "Dosage Forms (3)", code: "PT-313", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmaceutical Technology", name: "Industrial Pharmacy", code: "PT-412", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Pharmaceutical Technology", name: "Biopharmaceutics & Pharmacokinetics", code: "PT-413", hrs: 4, level: 4, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 67},
+  {dept: "Pharmaceutical Technology", name: "Mathematics", code: "NP-119", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 67},
+  {dept: "Pharmaceutical Technology", name: "Novel Drug Delivery Systems", code: "PT-004", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmaceutical Technology", name: "Physical Pharmacy", code: "PT-124", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 50},
+  {dept: "Pharmaceutical Technology", name: "Dosage Forms (2)", code: "PT-222", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Technology", name: "Sterile Dosage Forms & Radiopharmaceuticals", code: "PT-326", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 33},
+  {dept: "Pharmaceutical Technology", name: "Good Manufacturing Practice & Quality Assurance", code: "PT-525", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Technology", name: "Professional Ethics & Pharmaceutical Legislation", code: "PT-526", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Technology", name: "Scientific Writing", code: "NP-226", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+  {dept: "Pharmaceutical Technology", name: "Cosmetic Preparations", code: "PT-005", hrs: 3, level: 3, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17},
+
+  // Pharmacognosy
+  {dept: "Pharmacognosy", name: "Medicinal Plants", code: "PG-113", hrs: 1, level: 1, sem: "Fall", prereq: "No", opposite: "No", summer: "Yes", pct: 83},
+  {dept: "Pharmacognosy", name: "Pharmacognosy (2)", code: "PG-212", hrs: 2, level: 2, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacognosy", name: "Phytochemistry (2)", code: "PG-311", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacognosy", name: "Phytotherapy", code: "PG-514", hrs: 5, level: 5, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacognosy", name: "University elective", code: "UE-00", hrs: 3, level: 3, sem: "Fall", prereq: "No", opposite: "No", summer: "No", pct: 50},
+  {dept: "Pharmacognosy", name: "Pharmacognosy (1)", code: "PG-123", hrs: 1, level: 1, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 50},
+  {dept: "Pharmacognosy", name: "Phytochemistry (1)", code: "PG-221", hrs: 2, level: 2, sem: "Spring", prereq: "No", opposite: "No", summer: "Yes", pct: 33},
+  {dept: "Pharmacognosy", name: "Entrepreneurship", code: "NP-528", hrs: 5, level: 5, sem: "Spring", prereq: "No", opposite: "No", summer: "No", pct: 17}
+];
+
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  
+  // Activate clicked tab
+  event.target.classList.add('active');
+  document.getElementById(id).classList.add('active');
+  
+  if (id === 'students') renderStudents();
+  if (id === 'courses') renderCourses();
+  if (id === 'departments') renderDept('Pharmacy Practice');
+  if (id === 'levels') renderLevels();
+  if (id === 'prerequisites') renderPrerequisites();
+}
+
+function renderStudents() {
+  const q = document.getElementById('studentSearch').value.toLowerCase();
+  const l = document.getElementById('studentLevelFilter').value;
+  
+  const filtered = students.filter(s => {
+    const matchQ = !q || s.name.toLowerCase().includes(q) || s.id.includes(q);
+    const matchL = !l || s.level === l;
+    return matchQ && matchL;
+  });
+  
+  const html = filtered.map(s => {
+    const initials = s.name.split(' ').slice(0,2).map(n => n[0]).join('');
+    return `
+      <div class="student-card">
+        <div class="student-avatar">${initials}</div>
+        <div class="student-info">
+          <h3>${s.name}</h3>
+          <p>ID: ${s.id} | Level: ${s.level} | CGPA: ${s.cgpa || '—'} | Year: ${s.year || '—'}</p>
+        </div>
+      </div>
+    `;
+  }).join('');
+  
+  document.getElementById('studentsGrid').innerHTML = html || '<p style="text-align:center;color:#64748b;">لا توجد نتائج</p>';
+}
+
+function renderCourses() {
+  const q = document.getElementById('courseSearch').value.toLowerCase();
+  const d = document.getElementById('courseDeptFilter').value;
+  const s = document.getElementById('courseSemFilter').value;
+  const l = document.getElementById('courseLevelFilter').value;
+  
+  const filtered = courses.filter(c => {
+    const matchQ = !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q);
+    const matchD = !d || c.dept === d;
+    const matchS = !s || c.sem === s;
+    const matchL = !l || c.level === parseInt(l);
+    return matchQ && matchD && matchS && matchL;
+  });
+  
+  const html = filtered.map(c => `
+    <div class="course-card">
+      <h3>${c.name}</h3>
+      <div style="font-size:0.85rem;color:#64748b;margin-bottom:8px;">${c.code} • ${c.dept}</div>
+      <div class="meta">
+        <span class="badge badge-${c.sem.toLowerCase()}">${c.sem}</span>
+        <span>Level ${c.level}</span>
+        <span>${c.hrs} Hrs</span>
+        <span class="badge ${c.prereq === 'Yes' ? 'badge-prereq-yes' : 'badge-prereq-no'}">Prereq: ${c.prereq}</span>
+        <span class="badge ${c.summer === 'Yes' ? 'badge-summer' : 'badge-prereq-no'}">Summer: ${c.summer}</span>
+      </div>
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#64748b;">
+          <span>Registration</span>
+          <span>${c.pct}%</span>
+        </div>
+        <div class="progress-bar"><div class="fill" style="width:${c.pct}%"></div></div>
+      </div>
+    </div>
+  `).join('');
+  
+  document.getElementById('coursesGrid').innerHTML = html || '<p style="text-align:center;color:#64748b;">لا توجد نتائج</p>';
+}
+
+function renderDept(deptName) {
+  // Update active tab
+  const tabs = document.querySelectorAll('#deptTabs .tab');
+  tabs.forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  
+  const deptCourses = courses.filter(c => c.dept
